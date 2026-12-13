@@ -1,0 +1,143 @@
+<!doctype html><html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Skill Case — AI Shop</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{color-scheme:dark;--bg:#0D091A;--surface:#16102B;--s2:#1F173D;--border:rgba(167,139,250,.22);--primary:#8B5CF6;--accent:#C084FC;--gold:#FBBF24;--ok:#34D399;--text:#F5F3FF;--muted:#A79EC4}
+*{box-sizing:border-box}body{margin:0 auto;max-width:640px;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,sans-serif;padding:env(safe-area-inset-top) 16px 110px}
+header{display:flex;justify-content:space-between;align-items:center;padding:16px 0;font-weight:800;letter-spacing:.1em}
+.badge{display:inline-block;font-size:11px;padding:3px 9px;border-radius:999px;background:var(--s2);color:var(--accent);letter-spacing:0;margin-left:4px}.ok{color:var(--ok)}
+h1{font-size:23px;margin:6px 0 12px}h2{font-size:17px;margin:18px 0 6px}.m{color:var(--muted)}p{margin:6px 0;overflow-wrap:anywhere}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:14px;margin:10px 0}
+.cover{display:block;width:100%;aspect-ratio:16/9;border-radius:12px;background:linear-gradient(135deg,#2e1d5c,#16102B);overflow:hidden;position:relative}
+.cover img{width:100%;height:100%;object-fit:cover}.cover:after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 60%,rgba(13,9,26,.6))}
+.price{color:var(--gold);font-weight:800}s{color:var(--muted);margin-right:6px}
+input,select,textarea,button{font:inherit;width:100%;margin:4px 0;padding:12px;border-radius:14px;border:1px solid var(--border);background:var(--s2);color:var(--text)}
+button{cursor:pointer;font-weight:600;border:0;background:linear-gradient(135deg,#8B5CF6,#6D28D9);box-shadow:0 6px 20px rgba(139,92,246,.35)}
+button:active{transform:scale(.98)}button:disabled{opacity:.5;cursor:not-allowed}
+.s{background:rgba(139,92,246,.14);border:1px solid rgba(167,139,250,.3);color:#EDE9FE;box-shadow:none}
+.danger{background:rgba(239,68,68,.15);border:1px solid rgba(239,68,68,.4);color:#FCA5A5;box-shadow:none}
+.row{display:flex;gap:6px;overflow-x:auto}.row button{width:auto;white-space:nowrap;border-radius:999px;padding:8px 14px}
+.bar{height:10px;border-radius:999px;background:var(--s2);overflow:hidden}.bar div{height:100%;background:var(--primary)}
+label{display:block;font-size:13px;color:var(--muted);margin-top:8px}
+nav{position:fixed;left:0;right:0;bottom:0;max-width:640px;margin:auto;display:flex;gap:2px;padding:6px 6px calc(6px + env(safe-area-inset-bottom));background:rgba(22,16,43,.82);backdrop-filter:blur(16px);border:1px solid var(--border);border-radius:20px 20px 0 0}
+nav button{background:none;box-shadow:none;font-size:11px;padding:8px 2px;color:var(--muted)}nav button.on{background:var(--s2);color:var(--text)}
+</style></head><body><header><div>SKILL CASE<span class="badge">AI SHOP</span></div><div id="pill"></div></header><main id="app">Yuklanmoqda…</main><nav id="nav"></nav>
+<script>
+const tg = window.Telegram?.WebApp; tg?.ready(); tg?.expand();
+try { tg?.setHeaderColor('#0D091A'); tg?.setBackgroundColor('#0D091A'); } catch {}
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+let data, me, adm, cat = 0, search = '', tab = 'store';
+async function api(url, method = 'GET', body) {
+  const raw = body instanceof Blob;
+  const r = await fetch(url, { method, headers: { 'x-init-data': tg?.initData || '', ...(body && !raw && { 'content-type': 'application/json' }) }, body: raw ? body : body && JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || 'So‘rov bajarilmadi (fayl juda katta bo‘lishi mumkin)');
+  return j;
+}
+const say = m => tg?.initData ? tg.showAlert(m) : alert(m);
+const ask = m => new Promise(r => tg?.initData ? tg.showConfirm(m, r) : r(confirm(m)));
+const guard = f => async (...a) => { try { await f(...a) } catch (e) { say(e.message) } };
+async function load() {
+  data = await api('/api/catalog');
+  me = tg?.initData ? await api('/api/me') : null;
+  $('#pill').innerHTML = (me?.vip ? '<span class="badge">👑 VIP</span>' : '') + (me?.profile.discount_50_available ? '<span class="badge ok">🎟 -50%</span>' : '');
+}
+function view(html) {
+  $('#app').innerHTML = html; scrollTo(0, 0);
+  $('#nav').innerHTML = [['store', '🛍<br>Do‘kon'], ['vip', '👑<br>VIP & Taklif'], ['purchases', '📦<br>Xaridlarim'], ['profile', '👤<br>Profil'], ...(me?.admin ? [['admin', '⚙️<br>Admin']] : [])]
+    .map(([k, l]) => `<button class="${k === tab ? 'on' : ''}" onclick="go('${k}')">${l}</button>`).join('');
+}
+const go = guard(async k => { tab = k; if (k !== 'store') await load(); await ({ store, vip: vipView, purchases, profile, admin }[k])(); });
+const price = p => me?.profile.discount_50_available ? `<s>${p} ⭐</s><span class="price">${Math.max(1, Math.round(p * .5))} ⭐</span><span class="badge ok">-50%</span>` : `<span class="price">${p} ⭐</span>`;
+const cover = s => `<span class="cover">${s.cover ? `<img src="/covers/${esc(s.cover)}" alt="">` : ''}</span>`;
+const has = id => me?.purchases.some(p => p.skill_id === id) || me?.vipSkills.includes(id);
+function list() {
+  const items = data.skills.filter(s => (!cat || s.category_id === cat) && (s.title + s.description).toLowerCase().includes(search.toLowerCase()));
+  $('#list').innerHTML = items.map(s => `<div class="card">${cover(s)}<h2>${esc(s.title)}</h2><p class="m">${esc((s.description || '').slice(0, 90))}</p><p>${price(s.price)}</p><button class="s" onclick="detail(${s.id})">Batafsil</button></div>`).join('') || '<p class="m">Hozircha mahsulot topilmadi.</p>';
+}
+function store() {
+  view(`<h1>AI bilan ishlash uchun tayyor skilllar</h1><input placeholder="Qidirish" value="${esc(search)}" oninput="search=this.value;list()">
+  <div class="row">${[{ id: 0, name: 'Hammasi' }, ...data.categories].map(c => `<button class="${c.id === cat ? '' : 's'}" onclick="${c.slug === 'vip' ? "go('vip')" : `cat=${c.id};store()`}">${esc(c.icon || '')} ${esc(c.name)}</button>`).join('')}</div><div id="list"></div>`);
+  list();
+}
+function detail(id) {
+  const s = data.skills.find(x => x.id === id);
+  view(`<div class="card">${cover(s)}<h1>${esc(s.title)}</h1><p style="white-space:pre-line">${esc(s.description)}</p><p class="m">Versiya ${esc(s.version)}</p>
+  ${s.requirements ? `<h2>Talablar</h2><p>${esc(s.requirements)}</p>` : ''}${s.included ? `<h2>Ichida nima bor</h2><p style="white-space:pre-line">${esc(s.included)}</p>` : ''}
+  <p>${price(s.price)}</p>${has(id) ? `<button onclick="download(${id})">ZIP yuklab olish</button>` : `<button onclick="buy('skill',${id},this)">Sotib olish</button>`}<button class="s" onclick="store()">Orqaga</button></div>`);
+}
+const buy = guard(async (type, id, btn) => {
+  if (!tg?.initData) return say('Xarid uchun ilovani Telegram orqali oching.');
+  btn.disabled = true;
+  try {
+    const order = await api(`/api/buy/${type}/${id}`, 'POST');
+    tg.openInvoice(order.link, guard(async status => {
+      if (status !== 'paid') return;
+      view('<p>To‘lov tasdiqlanmoqda…</p>');
+      for (let i = 0; i < 10; i++) { await load(); if (me.purchases.some(p => p.id === order.id)) break; await new Promise(r => setTimeout(r, 1000)); }
+      go('purchases');
+    }));
+  } finally { btn.disabled = false; }
+});
+function vipView() {
+  if (!me) return view('<p>Ilovani Telegram orqali oching.</p>');
+  const p = me.profile, n = Math.min(p.referral_count, 5);
+  view(`<h1>👑 VIP Obuna</h1>${me.vip ? `<p class="ok">Faol: ${new Date(p.vip_expires_at).toLocaleDateString()} gacha</p>` : ''}
+  ${data.plans.map(x => `<div class="card"><h2>${esc(x.name)}</h2><p class="m">${x.duration_days} kun. ${esc(x.description)}</p><p>${price(x.price)}</p><button onclick="buy('vip',${x.id},this)">Obuna bo‘lish</button></div>`).join('') || '<p class="m">Tariflar hali qo‘shilmagan.</p>'}
+  <div class="card"><h2>5 ta do‘st = 50% chegirma</h2><p class="m">${p.discount_50_used ? 'Chegirmadan foydalandingiz.' : p.discount_50_available ? 'Chegirma ochildi! Keyingi xaridga qo‘llanadi.' : 'Botni birinchi marta ochgan do‘stlar hisoblanadi.'}</p>
+  <div class="bar"><div style="width:${n * 20}%"></div></div><p>${n} / 5</p><p class="m">${esc(me.link)}</p><button onclick="share()">Ulashish</button><button class="s" onclick="copy()">Havolani nusxalash</button></div>`);
+}
+const share = () => tg.openTelegramLink('https://t.me/share/url?url=' + encodeURIComponent(me.link));
+const copy = guard(async () => { await navigator.clipboard.writeText(me.link); say('Nusxalandi'); });
+function purchases() {
+  if (!me) return view('<p>Ilovani Telegram orqali oching.</p>');
+  const extra = data.skills.filter(s => me.vipSkills.includes(s.id) && !me.purchases.some(p => p.skill_id === s.id));
+  view('<h1>Xaridlarim</h1>' + (me.purchases.map(p => `<div class="card"><b>${esc(p.title)}</b><p class="m">${p.price} ⭐ · ${new Date(p.created).toLocaleDateString()}</p>${p.skill_id ? `<button onclick="download(${p.skill_id})">ZIP yuklab olish</button>` : ''}</div>`).join('') || '<p class="m">Hali xarid yo‘q.</p>')
+    + (extra.length ? '<h2>👑 VIP orqali ochiq</h2>' + extra.map(s => `<button class="s" onclick="download(${s.id})">⬇ ${esc(s.title)}</button>`).join('') : ''));
+}
+const download = guard(async id => { const { url } = await api('/api/download-link/' + id, 'POST'); tg.openLink(location.origin + url); });
+function profile() {
+  if (!me) return view('<p>Ilovani Telegram orqali oching.</p>');
+  view(`<h1>Profil</h1><div class="card"><b>${esc(me.user.first_name)}</b><p class="m">${me.user.username ? '@' + esc(me.user.username) + '<br>' : ''}ID ${me.user.id}</p><p>👑 VIP: ${me.vip ? new Date(me.profile.vip_expires_at).toLocaleDateString() + ' gacha' : 'yo‘q'}</p><p>👥 Takliflar: ${me.profile.referral_count}</p><p>🛒 Xaridlar: ${me.purchases.length}</p></div>`);
+}
+let filter = '';
+async function admin() {
+  adm = await api('/api/admin'); const t = adm.stats;
+  const btns = (kind, items, label) => items.map(x => `<button class="s" onclick="edit('${kind}',${x.id})">${label(x)}</button>`).join('') + `<button onclick="edit('${kind}')">+ Qo‘shish</button>`;
+  view(`<h1>Admin</h1><div class="card">Buyurtmalar ${t.orders} · to‘langan ${t.paid} · qaytarilgan ${t.refunded}<br><span class="price">${t.stars} ⭐</span><br>Foydalanuvchilar ${t.users} · takliflar ${t.referrals} · faol VIP ${t.vip}</div>
+  <h2>Kategoriyalar</h2>${adm.categories.map(c => `<div class="card"><b>${esc(c.icon || '')} ${esc(c.name)}</b>${c.active ? '' : ' (yashirin)'}<p class="m">Faol ${c.published} · qoralama ${c.draft} · sotuv ${c.sales} · ${c.stars} ⭐ · narx ${c.min}–${c.max} ⭐</p><button class="s" onclick="edit('category',${c.id})">Tahrirlash</button></div>`).join('')}<button onclick="edit('category')">+ Kategoriya</button>
+  <h2>VIP tariflar</h2>${btns('plan', adm.plans, p => `${esc(p.name)} · ${p.duration_days} kun · ${p.price} ⭐${p.active ? '' : ' (o‘chiq)'}`)}
+  <h2>Mahsulotlar</h2>${btns('skill', adm.skills, s => `${esc(s.title)} · ${s.price} ⭐ · ${s.status}${s.file ? '' : ' · ZIP yo‘q'}`)}
+  <h2>Zaxira</h2><button onclick="backup()">Backupni chatga yuborish</button><label>Backupdan tiklash<input type="file" accept=".json" onchange="restore(this.files[0])"></label>
+  <h2>Buyurtmalar</h2><select onchange="filter=this.value;orders()">${['', 'paid', 'pending', 'refunded', 'refund_pending'].map(v => `<option value="${v}" ${v === filter ? 'selected' : ''}>${v || 'Hammasi'}</option>`).join('')}</select><div id="orders"></div>`);
+  orders();
+}
+function orders() {
+  $('#orders').innerHTML = adm.orders.filter(o => !filter || o.status === filter).map(o => `<div class="card"><b>${esc(o.title)}</b><p>${o.discount_applied ? `<s>${o.original_price} ⭐</s>` : ''}<span class="price">${o.price} ⭐</span></p><p class="m">${esc(o.username || o.user_id)} (${o.user_id}) · ${esc(adm.categories.find(c => o.order_type === 'vip' ? c.slug === 'vip' : c.id === adm.skills.find(s => s.id === o.skill_id)?.category_id)?.name || '')} · ${o.status} · ${new Date(o.created).toLocaleString()}</p>${o.status === 'paid' ? `<button class="danger" onclick="refund('${o.id}')">Refund</button>` : ''}</div>`).join('') || '<p class="m">Buyurtma yo‘q.</p>';
+}
+const FIELDS = {
+  category: [['name', 'Nomi'], ['icon', 'Belgi (emoji)'], ['sort_order', 'Tartib'], ['active', 'Ko‘rinsinmi', [[1, 'Ha'], [0, 'Yo‘q']]]],
+  plan: [['name', 'Nomi'], ['duration_days', 'Muddat (kun)'], ['price', 'Narx ⭐'], ['description', 'Tavsif', 'area'], ['active', 'Faol', [[1, 'Ha'], [0, 'Yo‘q']]]],
+  skill: [['title', 'Nomi'], ['description', 'Tavsif', 'area'], ['category_id', 'Kategoriya', 'cats'], ['item_type', 'Turi', [['skill', 'Skill'], ['website_kit', 'Sayt to‘plami'], ['ai_gen', 'AI generatsiya']]], ['price', 'Narx ⭐'], ['version', 'Versiya'], ['requirements', 'Talablar'], ['included', 'Ichidagi fayllar', 'area'], ['is_vip_included', 'VIP ichida', [[1, 'Ha'], [0, 'Yo‘q']]], ['status', 'Holat', [['draft', 'Qoralama'], ['published', 'E’lon qilingan'], ['archived', 'Arxiv']]]]
+};
+function edit(kind, id) {
+  const item = adm[{ category: 'categories', plan: 'plans', skill: 'skills' }[kind]].find(x => x.id === id) || {};
+  view('<h1>Tahrirlash</h1>' + FIELDS[kind].map(([k, l, type]) => {
+    const opts = type === 'cats' ? adm.categories.filter(c => c.slug !== 'vip').map(c => [c.id, c.name]) : Array.isArray(type) ? type : null;
+    return `<label>${l}${opts ? `<select id="f_${k}">${opts.map(([v, n]) => `<option value="${v}" ${v === item[k] ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>` : type ? `<textarea id="f_${k}" rows="3">${esc(item[k])}</textarea>` : `<input id="f_${k}" value="${esc(item[k])}">`}</label>`;
+  }).join('') + (kind === 'skill' ? '<label>ZIP fayl<input type="file" id="zip" accept=".zip"></label><label>Muqova<input type="file" id="img" accept="image/png,image/jpeg"></label>' : '') + '<button id="save">Saqlash</button><button class="s" onclick="go(\'admin\')">Bekor qilish</button>');
+  $('#save').onclick = guard(async () => {
+    const b = { id }, btn = $('#save'); for (const [k] of FIELDS[kind]) b[k] = $('#f_' + k).value;
+    btn.disabled = true;
+    try {
+      id = (await api('/api/admin/' + kind, 'POST', b)).id;
+      if (kind === 'skill') for (const [input, k] of [['#zip', 'zip'], ['#img', 'cover']]) if ($(input).files[0]) await api(`/api/admin/upload/${id}/${k}`, 'PUT', $(input).files[0]);
+      await go('admin');
+    } finally { btn.disabled = false; }
+  });
+}
+const refund = guard(async id => { if (await ask('Pul qaytarilsinmi?')) { await api('/api/admin/refund/' + id, 'POST'); await admin(); } });
+const backup = guard(async () => { await api('/api/admin/backup', 'POST'); say('Backup bot chatiga yuborildi'); });
+const restore = guard(async file => { if (file && await ask('Backup tiklansinmi?')) { await api('/api/admin/restore', 'POST', JSON.parse(await file.text())); await go('admin'); say('Tiklandi'); } });
+load().then(store).catch(e => view(esc(e.message)));
+</script></body></html>
